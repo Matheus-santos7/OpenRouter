@@ -1,0 +1,191 @@
+import Fastify, { type FastifyError } from 'fastify'
+import cors from '@fastify/cors'
+import { getAvailableModels } from './config.ts'
+import { OpenRouterService } from './openrouterService.ts'
+import { ApiError, mapProviderError } from './errors.ts'
+
+const MAX_MODELS_PER_REQUEST = 3
+
+function resolveRequestedModels(models: unknown): string[] | undefined {
+    if (models === undefined) {
+        return undefined
+    }
+
+    if (!Array.isArray(models) || models.length === 0) {
+        throw new ApiError(
+            400,
+            'validation_error',
+            'Campo models deve ser um array com pelo menos 1 modelo.'
+        )
+    }
+
+    if (models.length > MAX_MODELS_PER_REQUEST) {
+        throw new ApiError(
+            400,
+            'validation_error',
+            `OpenRouter aceita no máximo ${MAX_MODELS_PER_REQUEST} modelos por request.`
+        )
+    }
+
+    const allowed = new Set(getAvailableModels())
+    const requested: string[] = []
+
+    for (const model of models) {
+        if (typeof model !== 'string' || !model.trim()) {
+            throw new ApiError(
+                400,
+                'validation_error',
+                'Cada item de models deve ser uma string não vazia.'
+            )
+        }
+        const slug = model.trim()
+        if (!allowed.has(slug)) {
+            throw new ApiError(
+                400,
+                'validation_error',
+                `Modelo não permitido: ${slug}`
+            )
+        }
+        if (!requested.includes(slug)) {
+            requested.push(slug)
+        }
+    }
+
+    return requested
+}
+
+type ServerOptions = {
+    corsOrigin: string
+}
+
+const apiErrorResponseSchema = {
+    type: 'object',
+    required: ['error', 'message', 'statusCode'],
+    properties: {
+        error: { type: 'string' },
+        message: { type: 'string' },
+        statusCode: { type: 'number' },
+    },
+} as const
+
+export const createServer = (
+    routerService: OpenRouterService,
+    options: ServerOptions
+) => {
+    const app = Fastify({ logger: true })
+
+    app.register(cors, {
+        origin: options.corsOrigin,
+        methods: ['GET', 'POST'],
+    })
+
+    app.get('/health', async () => ({
+        status: 'ok',
+        service: 'smart-model-router-gateway',
+        timestamp: new Date().toISOString(),
+    }))
+
+    app.get('/models', async () => ({
+        models: getAvailableModels(),
+        maxPerRequest: MAX_MODELS_PER_REQUEST,
+    }))
+
+    app.post('/chat', {
+        schema: {
+            body: {
+                type: 'object',
+                required: ['question'],
+                properties: {
+                    question: { type: 'string', minLength: 5, maxLength: 4000 },
+                    models: {
+                        type: 'array',
+                        minItems: 1,
+                        maxItems: MAX_MODELS_PER_REQUEST,
+                        items: { type: 'string', minLength: 1 },
+                    },
+                },
+            },
+            response: {
+                200: {
+                    type: 'object',
+                    required: ['model', 'content', 'routing'],
+                    properties: {
+                        model: { type: 'string' },
+                        content: { type: 'string' },
+                        usage: {
+                            anyOf: [
+                                {
+                                    type: 'object',
+                                    required: ['promptTokens', 'completionTokens', 'totalTokens'],
+                                    properties: {
+                                        promptTokens: { type: 'number' },
+                                        completionTokens: { type: 'number' },
+                                        totalTokens: { type: 'number' },
+                                    },
+                                },
+                                { type: 'null' },
+                            ],
+                        },
+                        routing: {
+                            type: 'object',
+                            required: ['sortBy', 'partition', 'reason'],
+                            properties: {
+                                sortBy: { type: 'string' },
+                                partition: { type: 'string' },
+                                reason: { type: 'string' },
+                                selectedProvider: { type: 'string' },
+                                openrouter: {
+                                    type: 'object',
+                                    additionalProperties: true,
+                                    nullable: true,
+                                },
+                            },
+                        },
+                    },
+                },
+                400: apiErrorResponseSchema,
+                401: apiErrorResponseSchema,
+                403: apiErrorResponseSchema,
+                404: apiErrorResponseSchema,
+                429: apiErrorResponseSchema,
+                500: apiErrorResponseSchema,
+                502: apiErrorResponseSchema,
+                503: apiErrorResponseSchema,
+            },
+        },
+    }, async (request, reply) => {
+        try {
+            const body = request.body as { question: string; models?: string[] }
+            const models = resolveRequestedModels(body.models)
+            const response = await routerService.generate(body.question, models)
+            return reply.send(response)
+        } catch (error) {
+            const apiError = mapProviderError(error)
+            request.log.error({ err: error }, 'Error handling /chat request')
+            return reply.code(apiError.statusCode).send(apiError.toJSON())
+        }
+    })
+
+    app.setErrorHandler((error: FastifyError, request, reply) => {
+        if (error instanceof ApiError) {
+            return reply.code(error.statusCode).send(error.toJSON())
+        }
+
+        if (error.validation) {
+            return reply.code(400).send({
+                error: 'validation_error',
+                message: 'Corpo da requisição inválido.',
+                statusCode: 400,
+            })
+        }
+
+        request.log.error({ err: error }, 'Unhandled server error')
+        return reply.code(500).send({
+            error: 'internal_server_error',
+            message: 'Erro interno do servidor.',
+            statusCode: 500,
+        })
+    })
+
+    return app
+}

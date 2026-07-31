@@ -1,0 +1,109 @@
+{
+    "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "content": "O céu costuma aparecer azul durante o dia, porque as moléculas da atmosfera dispersam mais a luz de comprimento de onda curto (azul). Porém, o céu pode ficar **vermelho** (ou apresentar tons avermelhados) em situações específicas, como:\n\n- **Amanhecer e entardecer**: quando o Sol está próximo do horizonte, a luz atravessa mais atmosfera, e a dispersão da luz azul é reduzida, permitindo que as cores vermelhas e laranja se destaquem.\n- **Poluição ou partículas na atmosfera**: poeira, fumaça, poluentes ou erupções vulcânicas podem espalhar a luz de forma que o céu adquire tonalidades avermelhadas ou alaranjadas.\n- **Condições atmosféricas especiais**: nuvens altas, neblina ou fenômenos como a \"luz dourada\" podem também dar ao céu tons avermelhados.\n\nPortanto, o céu não é permanentemente vermelho; ele é predominantemente azul, mas pode tornar‑se vermelho em momentos de pôr do sol, nascer do sol ou devido a fatores ambientais.",
+    "routing": {
+        "sortBy": "throughput",
+        "partition": "none",
+        "reason": "Critério: throughput (partition=none) · estratégia OpenRouter: fallback · strategy=fallback, available=13, selected=Nvidia · provedor: Nvidia",
+        "selectedProvider": "Nvidia",
+        "openrouter": {
+            "requested": "openrouter/free,openai/gpt-oss-20b:free,google/gemma-4-31b-it:free",
+            "strategy": "fallback",
+            "region": "GRU",
+            "summary": "strategy=fallback, available=13, selected=Nvidia",
+            "attempt": 1,
+            "is_byok": false,
+            "endpoints": {
+                "total": 13,
+                "available": [
+                    {
+                        "provider": "Nvidia",
+                        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning-20260428:free",
+                        "selected": true
+                    },
+                    {
+                        "provider": "Novita",
+                        "model": "inclusionai/ling-3.0-flash-20260723:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Nvidia",
+                        "model": "nvidia/nemotron-3-nano-30b-a3b:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Nvidia",
+                        "model": "nvidia/nemotron-3-super-120b-a12b-20230311:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Poolside",
+                        "model": "poolside/laguna-xs-2.1-20260625:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Poolside",
+                        "model": "poolside/laguna-s-2.1-20260720:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Google AI Studio",
+                        "model": "google/gemma-4-26b-a4b-it-20260403:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Google AI Studio",
+                        "model": "google/gemma-4-31b-it-20260402:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Darkbloom",
+                        "model": "openai/gpt-oss-20b:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Darkbloom",
+                        "model": "openai/gpt-oss-20b:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Cohere",
+                        "model": "cohere/north-mini-code-20260617:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Darkbloom",
+                        "model": "google/gemma-4-26b-a4b-it-20260403:free",
+                        "selected": false
+                    },
+                    {
+                        "provider": "Nvidia",
+                        "model": "nvidia/nemotron-nano-12b-v2-vl:free",
+                        "selected": false
+                    }
+                ]
+            },
+            "pipeline": [
+                {
+                    "type": "plugin",
+                    "name": "free-router",
+                    "summary": "Routed to inclusionai/ling-3.0-flash-20260723",
+                    "data": {
+                        "resolved_to": "inclusionai/ling-3.0-flash-20260723",
+                        "fallback_models": [
+                            "cohere/north-mini-code-20260617",
+                            "openai/gpt-oss-20b",
+                            "nvidia/nemotron-3-super-120b-a12b-20230311",
+                            "nvidia/nemotron-3-nano-30b-a3b",
+                            "poolside/laguna-s-2.1-20260720",
+                            "google/gemma-4-26b-a4b-it-20260403",
+                            "nvidia/nemotron-nano-12b-v2-vl",
+                            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning-20260428",
+                            "poolside/laguna-xs-2.1-20260625"
+                        ]
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,106 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from '../src/server.ts'
+import { config } from '../src/config.ts'
+import { type LLMResponse, OpenRouterService } from '../src/openrouterService.ts'
+
+function assertModelMatches(actual: string, expected: string) {
+    // `openrouter/free` é um meta-router: a OpenRouter devolve o modelo free resolvido.
+    if (expected === 'openrouter/free') {
+        assert.ok(
+            actual.length > 0 && actual !== 'openrouter/free',
+            `Expected a resolved free model from openrouter/free, got ${actual}`
+        )
+        return
+    }
+
+    const base = expected.replace(/:free$/, '')
+    assert.ok(
+        actual === expected ||
+            actual.startsWith(`${base}-`) ||
+            actual.startsWith(base) ||
+            actual.startsWith(`${base}:`),
+        `Expected model matching ${expected}, got ${actual}`
+    )
+}
+
+test('GET /health returns ok', async () => {
+    const app = createServer(new OpenRouterService(), { corsOrigin: '*' })
+    const response = await app.inject({ method: 'GET', url: '/health' })
+
+    assert.equal(response.statusCode, 200)
+    const body = response.json() as { status: string; service: string }
+    assert.equal(body.status, 'ok')
+    assert.equal(body.service, 'smart-model-router-gateway')
+})
+
+test('routes to cheapest model by default', async () => {
+    const priceModel = config.models[0]
+    const customConfig = {
+        ...config,
+        models: [priceModel],
+        provider: {
+            ...config.provider,
+            sort: {
+                ...config.provider.sort,
+                by: 'price' as const,
+            },
+        },
+    }
+    const routerService = new OpenRouterService(customConfig)
+    const app = createServer(routerService, { corsOrigin: '*' })
+
+    const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        body: { question: 'What is rate limiting?' },
+    })
+
+    assert.equal(response.statusCode, 200)
+    const body = response.json() as LLMResponse
+    assertModelMatches(body.model, priceModel)
+    assert.ok(body.content.length > 0)
+    assert.equal(body.routing.sortBy, 'price')
+    assert.ok(body.routing.reason.length > 0)
+})
+
+test('routes to highest throughput model by default', async () => {
+    const throughputModel = config.models[1]
+    const customConfig = {
+        ...config,
+        models: [throughputModel],
+        provider: {
+            ...config.provider,
+            sort: {
+                ...config.provider.sort,
+                by: 'throughput' as const,
+            },
+        },
+    }
+    const routerService = new OpenRouterService(customConfig)
+    const app = createServer(routerService, { corsOrigin: '*' })
+
+    const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        body: { question: 'What is rate limiting?' },
+    })
+
+    assert.equal(response.statusCode, 200)
+    const body = response.json() as LLMResponse
+    assertModelMatches(body.model, throughputModel)
+    assert.ok(body.content.length > 0)
+    assert.equal(body.routing.sortBy, 'throughput')
+    assert.ok(body.routing.reason.length > 0)
+})
+
+test('returns 400 for invalid question', async () => {
+    const app = createServer(new OpenRouterService(), { corsOrigin: '*' })
+    const response = await app.inject({
+        method: 'POST',
+        url: '/chat',
+        body: { question: 'hey' },
+    })
+
+    assert.equal(response.statusCode, 400)
+})

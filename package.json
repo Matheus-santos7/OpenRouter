@@ -1,0 +1,16 @@
+{
+  "name": "smart-model-router",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monorepo do Smart Model Router Gateway — API Fastify + frontend Next.js",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "start:api": "pnpm --filter api start",
+    "start:web": "pnpm --filter web start",
+    "test": "pnpm --filter api test",
+    "lint": "pnpm --filter web lint"
+  }
+}
