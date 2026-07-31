@@ -1,4 +1,11 @@
 node_modules
-pnpm-lock.yaml
-pnpm-workspace.yaml
 .DS_Store
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.next
+dist
+*.log

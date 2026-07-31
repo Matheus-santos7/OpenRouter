@@ -1,0 +1,7 @@
+packages:
+  - api
+  - web
+allowBuilds:
+  '@openrouter/sdk': false
+  sharp: false
+  unrs-resolver: false
