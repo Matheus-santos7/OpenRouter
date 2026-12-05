@@ -1,5 +1,15 @@
 # Smart Model Router
 
+**🚀 Demo ao vivo: [smart-model-router.vercel.app](https://smart-model-router.vercel.app)**: faça a mesma pergunta para até 3 IAs e compare resposta, provedor e tokens.
+
+![Demo do Smart Model Router comparando 3 modelos](docs/demo.png)
+
+`TypeScript` · `Next.js 15` · `Fastify 5` · `OpenRouter SDK` · `Vercel`
+
+> Projeto do curso **IA Aplicada para Devs**, Módulo 01 (OpenRouter na Prática). A base veio das aulas; eu fiz o deploy, o rate limit e a documentação.
+>
+> A demo pública usa só modelos `:free` (custo zero) e limita cada IP a 20 requisições/min.
+
 Projeto educacional do **Módulo 01 — OpenRouter na Prática**.
 
 Objetivo: entender, na prática, como um produto real escolhe modelos de IA, mede custo em tokens, faz fallback quando um endpoint falha e expõe isso com segurança para o frontend.
@@ -183,7 +193,7 @@ flowchart LR
 
 ### LLM
 
-Modelo treinado para prever o próximo token. Neste app: Nemotron, GPT-OSS, Gemma. Você não integra cada provedor à mão — a OpenRouter encaminha.
+Modelo treinado para prever o próximo token. Neste app: Nemotron, Gemma e o meta-router `openrouter/free`. Você não integra cada provedor à mão — a OpenRouter encaminha.
 
 ### Token
 
@@ -197,7 +207,7 @@ Modelo treinado para prever o próximo token. Neste app: Nemotron, GPT-OSS, Gemm
 
 | Conceito | Exemplo |
 |---|---|
-| Modelo | `openai/gpt-oss-20b:free` |
+| Modelo | `openrouter/free` |
 | Provedor | Nvidia, Google AI Studio, … |
 | Endpoint | Combinação modelo + provedor disponível agora |
 
@@ -238,7 +248,7 @@ flowchart TB
 Lista padrão de modelos (`api/src/config.ts`):
 
 - `nvidia/nemotron-3-ultra-550b-a55b:free`
-- `openai/gpt-oss-20b:free`
+- `openrouter/free`
 - `google/gemma-4-31b-it:free`
 
 ---
@@ -293,7 +303,7 @@ pnpm test   # E2E da API (usa a OpenRouter de verdade)
 ```json
 {
   "question": "O que é rate limiting?",
-  "models": ["openai/gpt-oss-20b:free"]
+  "models": ["openrouter/free"]
 }
 ```
 
@@ -387,7 +397,7 @@ Outros usos: **EduTech** (tutor barato vs avançado), **fintech** (triagem de ti
 │   │   ├── errors.ts
 │   │   ├── index.ts
 │   │   ├── openrouterService.ts
-│   │   └── server.ts
+│   │   └── http.ts
 │   └── tests/
 ├── web/
 │   └── src/
@@ -403,16 +413,24 @@ Outros usos: **EduTech** (tutor barato vs avançado), **fintech** (triagem de ti
 
 ## Deploy
 
+Dois projetos na Vercel, um para cada pasta:
+
 ```mermaid
 flowchart LR
-    DEV[pnpm dev local] --> VERCEL[Vercel · web/]
-    DEV --> RENDER[Render/Railway · api/]
-    VERCEL -->|"API_URL"| RENDER
-    RENDER -->|"OPENROUTER_API_KEY"| OR[OpenRouter]
+    DEV[pnpm dev local] --> WEB[Vercel · web/<br/>smart-model-router.vercel.app]
+    DEV --> API[Vercel · api/ Fastify<br/>smart-model-router-api.vercel.app]
+    WEB -->|"API_URL"| API
+    API -->|"OPENROUTER_API_KEY"| OR[OpenRouter]
 ```
 
-- **Vercel (`web`)**: `API_URL=https://sua-api.exemplo.com`
-- **Render/Railway (`api`)**: `OPENROUTER_API_KEY`, `CORS_ORIGIN`, bind `0.0.0.0`
+- **`web`**: `API_URL=https://smart-model-router-api.vercel.app`
+- **`api`**: `OPENROUTER_API_KEY` (marcada como *sensitive*). A Vercel detecta o Fastify pelo `src/index.ts`, que exporta um handler; localmente o mesmo arquivo chama `listen()`.
+- **Proteção da demo:** allowlist só com modelos `:free` e `@fastify/rate-limit` (20 req/min por IP; o BFF repassa o `x-forwarded-for` do visitante). Erros do provedor voltam com uma mensagem genérica, sem o corpo bruto (que contém IDs da conta).
+
+```bash
+cd api && vercel deploy --prod
+cd web && vercel deploy --prod
+```
 
 ---
 

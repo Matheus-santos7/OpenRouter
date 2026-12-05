@@ -58,8 +58,10 @@ export function mapProviderError(error: unknown): ApiError {
         )
     }
 
-    const message =
-        error instanceof Error ? error.message : 'Falha ao processar a requisição.'
-
-    return new ApiError(statusCode, 'provider_error', message)
+    // A mensagem bruta do provedor pode conter IDs da conta; o detalhe fica só no log do servidor.
+    return new ApiError(
+        statusCode,
+        'provider_error',
+        'O modelo não respondeu agora. Tente outro modelo ou pergunte de novo em instantes.'
+    )
 }

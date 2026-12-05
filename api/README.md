@@ -62,7 +62,7 @@ Cliente  →  POST /chat  →  Fastify  →  OpenRouterService  →  OpenRouter 
 ├── src/
 │   ├── config.ts           # Configuração central (modelos, sort, API key)
 │   ├── openrouterService.ts # Integração com a OpenRouter
-│   ├── server.ts           # Rotas HTTP (POST /chat)
+│   ├── http.ts             # Rotas HTTP (POST /chat)
 │   └── index.ts            # Entry point — sobe o servidor
 ├── tests/
 │   └── router.e2e.test.ts  # Testes E2E de roteamento
@@ -285,7 +285,7 @@ Encapsula a comunicação com a OpenRouter:
 - Monta a requisição `chat.send`
 - Retorna `{ model, content }` normalizado
 
-### `src/server.ts`
+### `src/http.ts`
 
 Define o servidor Fastify:
 

@@ -1,5 +1,6 @@
 import Fastify, { type FastifyError } from 'fastify'
 import cors from '@fastify/cors'
+import rateLimit from '@fastify/rate-limit'
 import { getAvailableModels } from './config.ts'
 import { OpenRouterService } from './openrouterService.ts'
 import { ApiError, mapProviderError } from './errors.ts'
@@ -56,6 +57,7 @@ function resolveRequestedModels(models: unknown): string[] | undefined {
 
 type ServerOptions = {
     corsOrigin: string
+    rateLimitMax?: number
 }
 
 const apiErrorResponseSchema = {
@@ -68,11 +70,15 @@ const apiErrorResponseSchema = {
     },
 } as const
 
-export const createServer = (
+export const createServer = async (
     routerService: OpenRouterService,
     options: ServerOptions
 ) => {
-    const app = Fastify({ logger: true })
+    // trustProxy: o IP real do visitante chega via x-forwarded-for (Vercel / BFF do Next).
+    // shortcut: limite em memória por instância e XFF é falsificável; só modelos :free são permitidos, então o pior caso é esgotar a cota grátis do dia. Upgrade: Vercel Firewall ou Redis.
+    const app = Fastify({ logger: true, trustProxy: true })
+
+    await app.register(rateLimit, { max: options.rateLimitMax ?? 20, timeWindow: '1 minute' })
 
     app.register(cors, {
         origin: options.corsOrigin,
@@ -169,6 +175,14 @@ export const createServer = (
     app.setErrorHandler((error: FastifyError, request, reply) => {
         if (error instanceof ApiError) {
             return reply.code(error.statusCode).send(error.toJSON())
+        }
+
+        if (error.statusCode === 429) {
+            return reply.code(429).send({
+                error: 'rate_limit_exceeded',
+                message: 'Muitas perguntas em pouco tempo. Aguarde 1 minuto e tente de novo.',
+                statusCode: 429,
+            })
         }
 
         if (error.validation) {

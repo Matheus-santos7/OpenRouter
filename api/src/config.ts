@@ -36,7 +36,8 @@ export const config: ModelConfig = {
     models: [
         // OpenRouter aceita no máximo 3 itens em `models` por request (fallback).
         'nvidia/nemotron-3-ultra-550b-a55b:free',
-        'openai/gpt-oss-20b:free',
+        // meta-router: a OpenRouter escolhe um modelo grátis disponível (a lista :free muda com frequência).
+        'openrouter/free',
         'google/gemma-4-31b-it:free',
     ],
     temperature: Number(process.env.TEMPERATURE ?? 0.1),

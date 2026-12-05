@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from '../src/server.ts'
+import { createServer } from '../src/http.ts'
 import { config } from '../src/config.ts'
 import { type LLMResponse, OpenRouterService } from '../src/openrouterService.ts'
 
@@ -25,7 +25,7 @@ function assertModelMatches(actual: string, expected: string) {
 }
 
 test('GET /health returns ok', async () => {
-    const app = createServer(new OpenRouterService(), { corsOrigin: '*' })
+    const app = await createServer(new OpenRouterService(), { corsOrigin: '*' })
     const response = await app.inject({ method: 'GET', url: '/health' })
 
     assert.equal(response.statusCode, 200)
@@ -48,7 +48,7 @@ test('routes to cheapest model by default', async () => {
         },
     }
     const routerService = new OpenRouterService(customConfig)
-    const app = createServer(routerService, { corsOrigin: '*' })
+    const app = await createServer(routerService, { corsOrigin: '*' })
 
     const response = await app.inject({
         method: 'POST',
@@ -78,7 +78,7 @@ test('routes to highest throughput model by default', async () => {
         },
     }
     const routerService = new OpenRouterService(customConfig)
-    const app = createServer(routerService, { corsOrigin: '*' })
+    const app = await createServer(routerService, { corsOrigin: '*' })
 
     const response = await app.inject({
         method: 'POST',
@@ -95,7 +95,7 @@ test('routes to highest throughput model by default', async () => {
 })
 
 test('returns 400 for invalid question', async () => {
-    const app = createServer(new OpenRouterService(), { corsOrigin: '*' })
+    const app = await createServer(new OpenRouterService(), { corsOrigin: '*' })
     const response = await app.inject({
         method: 'POST',
         url: '/chat',
@@ -103,4 +103,15 @@ test('returns 400 for invalid question', async () => {
     })
 
     assert.equal(response.statusCode, 400)
+})
+
+test('rate limit returns 429 after the per-IP limit', async () => {
+    const app = await createServer(new OpenRouterService(), { corsOrigin: '*', rateLimitMax: 2 })
+    const hit = () => app.inject({ method: 'GET', url: '/health', headers: { 'x-forwarded-for': '203.0.113.7' } })
+
+    assert.equal((await hit()).statusCode, 200)
+    assert.equal((await hit()).statusCode, 200)
+    const blocked = await hit()
+    assert.equal(blocked.statusCode, 429)
+    assert.equal(blocked.json().error, 'rate_limit_exceeded')
 })

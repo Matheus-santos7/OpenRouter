@@ -51,7 +51,10 @@ export async function POST(request: Request) {
     try {
         const res = await fetch(`${API_URL}/chat`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'x-forwarded-for': request.headers.get('x-forwarded-for') ?? '',
+            },
             body: JSON.stringify(payload),
             cache: 'no-store',
         })
