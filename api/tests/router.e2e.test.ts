@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from '../src/http.ts'
-import { config } from '../src/config.ts'
+import { config, getAvailableModels } from '../src/config.ts'
 import { type LLMResponse, OpenRouterService } from '../src/openrouterService.ts'
 
 function assertModelMatches(actual: string, expected: string) {
@@ -114,4 +114,18 @@ test('rate limit returns 429 after the per-IP limit', async () => {
     const blocked = await hit()
     assert.equal(blocked.statusCode, 429)
     assert.equal(blocked.json().error, 'rate_limit_exceeded')
+})
+
+test('allowlist hides models retired from the OpenRouter catalog and fails open', async () => {
+    const [kept, retired] = config.models
+    const expired = Number.MAX_SAFE_INTEGER // força ignorar qualquer cache de testes anteriores
+    const down = (async () => { throw new Error('offline') }) as typeof fetch
+    const catalog = (async () =>
+        Response.json({ data: config.models.filter((m) => m !== retired).map((id) => ({ id })) })) as typeof fetch
+
+    assert.deepEqual(await getAvailableModels(down, expired), [...new Set(config.models)], 'catálogo fora do ar: usa a allowlist inteira')
+
+    const live = await getAvailableModels(catalog, expired)
+    assert.ok(live.includes(kept))
+    assert.ok(!live.includes(retired), `${retired} deveria sumir quando sai do catálogo`)
 })

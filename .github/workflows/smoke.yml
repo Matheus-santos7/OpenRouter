@@ -1,0 +1,41 @@
+# Testa a demo pública todo dia: modelos :free somem sem aviso.
+# Se falhar, o GitHub manda e-mail para quem mantém o workflow.
+name: Smoke test da demo
+
+on:
+  schedule:
+    - cron: '0 11 * * *' # 08:00 em Brasília
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      DEMO_URL: https://smart-model-router.vercel.app
+      EXPECTED_MODELS: 3 # tamanho da allowlist em api/src/config.ts
+    steps:
+      - name: Allowlist completa no catálogo da OpenRouter
+        run: |
+          models=$(curl -sf "$DEMO_URL/api/models" | jq -r '.models[]')
+          echo "$models"
+          count=$(echo "$models" | grep -c .)
+          if [ "$count" -lt "$EXPECTED_MODELS" ]; then
+            echo "::error::Só $count de $EXPECTED_MODELS modelos estão vivos: algum foi aposentado, atualize api/src/config.ts"
+            exit 1
+          fi
+
+      - name: Cada modelo responde
+        run: |
+          ok=0
+          for model in $(curl -sf "$DEMO_URL/api/models" | jq -r '.models[]'); do
+            status=$(curl -s -o body.json -w '%{http_code}' -X POST "$DEMO_URL/api/chat" \
+              -H 'content-type: application/json' \
+              -d "{\"question\":\"Responda apenas: ok\",\"models\":[\"$model\"]}")
+            echo "$model -> $status"
+            case "$status" in
+              200) ok=$((ok+1)) ;;
+              429) echo "::warning::$model com limite de uso upstream (normal em modelo free)" ;;
+              *) echo "::error::$model falhou ($status): $(cat body.json)"; exit 1 ;;
+            esac
+          done
+          [ "$ok" -gt 0 ] || { echo "::error::Nenhum modelo respondeu"; exit 1; }

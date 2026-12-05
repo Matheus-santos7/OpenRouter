@@ -342,7 +342,7 @@ Exemplo 429:
 | `CORS_ORIGIN` | Origem CORS | `http://localhost:3000` |
 | `PROVIDER_SORT` | `price` \| `throughput` \| `latency` | `throughput` |
 | `TEMPERATURE` | Criatividade | `0.1` |
-| `MAX_TOKENS` | Limite de saída | `10000` |
+| `MAX_TOKENS` | Limite de saída | `2048` |
 | `SYSTEM_PROMPT` | System prompt | assistant útil |
 
 ### Web (`web/.env.local`)
@@ -426,6 +426,7 @@ flowchart LR
 - **`web`**: `API_URL=https://smart-model-router-api.vercel.app`
 - **`api`**: `OPENROUTER_API_KEY` (marcada como *sensitive*). A Vercel detecta o Fastify pelo `src/index.ts`, que exporta um handler; localmente o mesmo arquivo chama `listen()`.
 - **Proteção da demo:** allowlist só com modelos `:free` e `@fastify/rate-limit` (20 req/min por IP; o BFF repassa o `x-forwarded-for` do visitante). Erros do provedor voltam com uma mensagem genérica, sem o corpo bruto (que contém IDs da conta).
+- **Modelos free somem sem aviso:** o `GET /models` filtra a allowlist pelo catálogo atual da OpenRouter (cache de 10 min; se o catálogo não responder, usa a allowlist inteira). Um [smoke test diário](.github/workflows/smoke.yml) no GitHub Actions chama cada modelo da demo e falha se algum foi aposentado.
 
 ```bash
 cd api && vercel deploy --prod

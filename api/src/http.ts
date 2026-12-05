@@ -7,7 +7,7 @@ import { ApiError, mapProviderError } from './errors.ts'
 
 const MAX_MODELS_PER_REQUEST = 3
 
-function resolveRequestedModels(models: unknown): string[] | undefined {
+async function resolveRequestedModels(models: unknown): Promise<string[] | undefined> {
     if (models === undefined) {
         return undefined
     }
@@ -28,7 +28,7 @@ function resolveRequestedModels(models: unknown): string[] | undefined {
         )
     }
 
-    const allowed = new Set(getAvailableModels())
+    const allowed = new Set(await getAvailableModels())
     const requested: string[] = []
 
     for (const model of models) {
@@ -92,7 +92,7 @@ export const createServer = async (
     }))
 
     app.get('/models', async () => ({
-        models: getAvailableModels(),
+        models: await getAvailableModels(),
         maxPerRequest: MAX_MODELS_PER_REQUEST,
     }))
 
@@ -162,7 +162,7 @@ export const createServer = async (
     }, async (request, reply) => {
         try {
             const body = request.body as { question: string; models?: string[] }
-            const models = resolveRequestedModels(body.models)
+            const models = await resolveRequestedModels(body.models)
             const response = await routerService.generate(body.question, models)
             return reply.send(response)
         } catch (error) {

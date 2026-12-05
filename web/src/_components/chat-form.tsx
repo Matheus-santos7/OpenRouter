@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
 import type {
     ApiErrorResponse,
     ChatResponse,
@@ -13,7 +14,8 @@ const MAX_LENGTH = 4000;
 
 function shortModelName(slug: string) {
     const base = slug.split("/").pop() ?? slug;
-    return base.replace(/:free$/, "");
+    // "openrouter/free" viraria só "free"; o meta-router precisa do nome completo.
+    return base === "free" ? slug : base.replace(/:free$/, "");
 }
 
 async function askChat(question: string, model: string): Promise<ChatResponse> {
@@ -146,7 +148,7 @@ export function ChatForm() {
                 </p>
             </header>
 
-            <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6 dark:border-zinc-800 dark:bg-zinc-950">
                 <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                     <div className="space-y-2">
                         <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
@@ -255,7 +257,7 @@ export function ChatForm() {
                     {results.map((result) => (
                         <article
                             key={result.requestedModel}
-                            className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+                            className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6 dark:border-zinc-800 dark:bg-zinc-950"
                         >
                             <div className="mb-4 flex flex-wrap items-center gap-2">
                                 <span className="rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
@@ -300,9 +302,9 @@ export function ChatForm() {
                             </div>
 
                             {result.ok ? (
-                                <p className="whitespace-pre-wrap text-sm leading-7 text-zinc-800 dark:text-zinc-200">
-                                    {result.response.content}
-                                </p>
+                                <div className="space-y-3 break-words text-sm leading-7 text-zinc-800 dark:text-zinc-200 [&_a]:underline [&_code]:rounded [&_code]:bg-zinc-100 [&_code]:px-1 [&_code]:text-[13px] dark:[&_code]:bg-zinc-900 [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-zinc-100 [&_pre]:p-3 dark:[&_pre]:bg-zinc-900 [&_strong]:font-semibold [&_ul]:list-disc">
+                                    <ReactMarkdown>{result.response.content}</ReactMarkdown>
+                                </div>
                             ) : (
                                 <p className="text-sm text-red-700 dark:text-red-300">
                                     {result.error}
