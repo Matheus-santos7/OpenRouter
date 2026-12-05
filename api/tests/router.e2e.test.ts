@@ -129,3 +129,24 @@ test('allowlist hides models retired from the OpenRouter catalog and fails open'
     assert.ok(live.includes(kept))
     assert.ok(!live.includes(retired), `${retired} deveria sumir quando sai do catálogo`)
 })
+
+test('gateway token blocks direct calls but keeps /health open', async () => {
+    const app = await createServer(new OpenRouterService(), { corsOrigin: '*', gatewayToken: 'segredo' })
+
+    assert.equal((await app.inject({ method: 'GET', url: '/health' })).statusCode, 200)
+    const direct = await app.inject({ method: 'GET', url: '/models' })
+    assert.equal(direct.statusCode, 401)
+    assert.equal(direct.json().error, 'unauthorized')
+    assert.equal((await app.inject({ method: 'GET', url: '/models', headers: { 'x-gateway-token': 'errado' } })).statusCode, 401)
+    assert.equal((await app.inject({ method: 'GET', url: '/models', headers: { 'x-gateway-token': 'segredo' } })).statusCode, 200)
+})
+
+test('rate limit counts each visitor IP sent by the BFF separately', async () => {
+    const app = await createServer(new OpenRouterService(), { corsOrigin: '*', gatewayToken: 'segredo', rateLimitMax: 1 })
+    const fromBff = (clientIp: string) =>
+        app.inject({ method: 'GET', url: '/health', headers: { 'x-gateway-token': 'segredo', 'x-client-ip': clientIp } })
+
+    assert.equal((await fromBff('198.51.100.1')).statusCode, 200)
+    assert.equal((await fromBff('198.51.100.2')).statusCode, 200, 'outro visitante tem a própria cota')
+    assert.equal((await fromBff('198.51.100.1')).statusCode, 429)
+})

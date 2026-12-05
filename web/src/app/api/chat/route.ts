@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { ApiErrorResponse, ChatRequest } from '@/types/chat'
+import { gatewayHeaders } from '@/lib/gateway'
 
 const API_URL = process.env.API_URL ?? 'http://localhost:3001'
 
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'x-forwarded-for': request.headers.get('x-forwarded-for') ?? '',
+                ...gatewayHeaders(request),
             },
             body: JSON.stringify(payload),
             cache: 'no-store',

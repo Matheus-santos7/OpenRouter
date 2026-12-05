@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import type { ApiErrorResponse, ModelsResponse } from '@/types/chat'
+import { gatewayHeaders } from '@/lib/gateway'
 
 const API_URL = process.env.API_URL ?? 'http://localhost:3001'
 
-export async function GET() {
+export async function GET(request: Request) {
     try {
         const res = await fetch(`${API_URL}/models`, {
+            headers: gatewayHeaders(request),
             cache: 'no-store',
         })
 

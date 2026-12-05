@@ -424,8 +424,13 @@ flowchart LR
 ```
 
 - **`web`**: `API_URL=https://smart-model-router-api.vercel.app`
+- **`web`** e **`api`**: `GATEWAY_TOKEN` (gere com `openssl rand -hex 32`).
 - **`api`**: `OPENROUTER_API_KEY` (marcada como *sensitive*). A Vercel detecta o Fastify pelo `src/index.ts`, que exporta um handler; localmente o mesmo arquivo chama `listen()`.
-- **Proteção da demo:** allowlist só com modelos `:free` e `@fastify/rate-limit` (20 req/min por IP; o BFF repassa o `x-forwarded-for` do visitante). Erros do provedor voltam com uma mensagem genérica, sem o corpo bruto (que contém IDs da conta).
+- **Proteção da demo:**
+  - Só o site chama a API: o BFF envia um `x-gateway-token` (`GATEWAY_TOKEN`, o mesmo valor nos dois projetos) e a API responde 401 para quem chama direto. O `/health` continua aberto.
+  - Rate limit de 20 req/min **por visitante**. A Vercel reescreve o `x-forwarded-for` na frente da API (ali ele seria o IP do BFF, igual para todo mundo), então o BFF repassa o IP real em `x-client-ip`, que só é confiável porque a chamada passou pelo token.
+  - Com `REDIS_URL`/`KV_URL` (Upstash), o contador é compartilhado entre instâncias serverless; sem eles, fica em memória.
+  - Allowlist só com modelos `:free`. Erros do provedor voltam com mensagem genérica, sem o corpo bruto (que contém IDs da conta).
 - **Modelos free somem sem aviso:** o `GET /models` filtra a allowlist pelo catálogo atual da OpenRouter (cache de 10 min; se o catálogo não responder, usa a allowlist inteira). Um [smoke test diário](.github/workflows/smoke.yml) no GitHub Actions chama cada modelo da demo e falha se algum foi aposentado.
 
 ```bash

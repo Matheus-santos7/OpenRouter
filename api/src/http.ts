@@ -1,6 +1,8 @@
 import Fastify, { type FastifyError } from 'fastify'
 import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
+import { timingSafeEqual } from 'node:crypto'
+import type { Redis } from 'ioredis'
 import { getAvailableModels } from './config.ts'
 import { OpenRouterService } from './openrouterService.ts'
 import { ApiError, mapProviderError } from './errors.ts'
@@ -58,6 +60,17 @@ async function resolveRequestedModels(models: unknown): Promise<string[] | undef
 type ServerOptions = {
     corsOrigin: string
     rateLimitMax?: number
+    /** Quando definido, só quem envia `x-gateway-token` (o BFF do Next) passa; /health fica aberto. */
+    gatewayToken?: string
+    /** Contador do rate limit compartilhado entre instâncias serverless; sem ele, fica em memória. */
+    redis?: Redis
+}
+
+function tokenMatches(received: unknown, expected: string): boolean {
+    if (typeof received !== 'string') return false
+    const a = Buffer.from(received)
+    const b = Buffer.from(expected)
+    return a.length === b.length && timingSafeEqual(a, b)
 }
 
 const apiErrorResponseSchema = {
@@ -74,11 +87,35 @@ export const createServer = async (
     routerService: OpenRouterService,
     options: ServerOptions
 ) => {
-    // trustProxy: o IP real do visitante chega via x-forwarded-for (Vercel / BFF do Next).
-    // shortcut: limite em memória por instância e XFF é falsificável; só modelos :free são permitidos, então o pior caso é esgotar a cota grátis do dia. Upgrade: Vercel Firewall ou Redis.
     const app = Fastify({ logger: true, trustProxy: true })
+    const { gatewayToken } = options
 
-    await app.register(rateLimit, { max: options.rateLimitMax ?? 20, timeWindow: '1 minute' })
+    // Hook global roda antes do rate limit: chamada direta (sem token) nem consome cota.
+    if (gatewayToken) {
+        app.addHook('onRequest', async (request, reply) => {
+            if (request.routeOptions.url === '/health') return
+            if (!tokenMatches(request.headers['x-gateway-token'], gatewayToken)) {
+                return reply.code(401).send({
+                    error: 'unauthorized',
+                    message: 'Acesso direto à API não é permitido. Use o site.',
+                    statusCode: 401,
+                })
+            }
+        })
+    }
+
+    await app.register(rateLimit, {
+        max: options.rateLimitMax ?? 20,
+        timeWindow: '1 minute',
+        redis: options.redis,
+        skipOnError: true, // Redis fora do ar não derruba a demo
+        // A Vercel reescreve o x-forwarded-for: aqui ele seria o IP do BFF, igual para todo visitante.
+        // O IP real vem em x-client-ip, confiável só porque a request passou pelo token acima.
+        keyGenerator: (request) => {
+            const clientIp = request.headers['x-client-ip']
+            return gatewayToken && typeof clientIp === 'string' && clientIp ? clientIp : request.ip
+        },
+    })
 
     app.register(cors, {
         origin: options.corsOrigin,

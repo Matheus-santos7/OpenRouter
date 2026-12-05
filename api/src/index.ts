@@ -3,10 +3,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { FastifyInstance } from 'fastify'
 import { config } from './config.ts'
 import { OpenRouterService } from './openrouterService.ts'
+import { Redis } from 'ioredis'
 import { createServer } from './http.ts'
 
 const routerService = new OpenRouterService(config)
-const app: FastifyInstance = await createServer(routerService, { corsOrigin: config.corsOrigin })
+// Upstash (Vercel Marketplace) injeta REDIS_URL ou KV_URL; sem eles o rate limit fica em memória.
+const redisUrl = process.env.REDIS_URL ?? process.env.KV_URL
+const app: FastifyInstance = await createServer(routerService, {
+    corsOrigin: config.corsOrigin,
+    gatewayToken: process.env.GATEWAY_TOKEN,
+    redis: redisUrl ? new Redis(redisUrl, { connectTimeout: 2000, maxRetriesPerRequest: 1 }) : undefined,
+})
 
 // Na Vercel cada request chega como função serverless; localmente subimos o servidor normal.
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
