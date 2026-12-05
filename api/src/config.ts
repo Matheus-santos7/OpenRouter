@@ -53,30 +53,53 @@ export const config: ModelConfig = {
 
 const CATALOG_URL = 'https://openrouter.ai/api/v1/models'
 const CATALOG_TTL_MS = 10 * 60 * 1000
-let catalog: { ids: Set<string>; fetchedAt: number } | null = null
+let catalog: { freeTextModels: string[]; fetchedAt: number } | null = null
+
+type CatalogModel = { id: string; architecture?: { output_modalities?: string[] } }
 
 /**
- * Allowlist do gateway filtrada pelo catálogo atual da OpenRouter: modelos :free
- * são aposentados sem aviso e quebrariam a demo. Falha aberta: se o catálogo não
- * responder (ou nada sobrar), devolve a allowlist inteira.
+ * Modelos grátis de texto do catálogo: sufixo `:free` (o preço zero sozinho não basta,
+ * modelos em teste ficam de graça por um tempo e depois cobram), sem aliases `~` e sem
+ * modelos que não geram texto (ex.: música).
+ */
+export function pickFreeTextModels(models: CatalogModel[]): string[] {
+    return models
+        .filter(({ id }) => (id.endsWith(':free') || id === 'openrouter/free') && !id.startsWith('~'))
+        .filter(({ architecture }) => architecture?.output_modalities?.includes('text') ?? true)
+        .map(({ id }) => id)
+}
+
+/**
+ * Modelos que a demo aceita: todos os grátis de texto do catálogo atual da OpenRouter,
+ * com os padrões de `config.models` primeiro. Modelos :free são aposentados sem aviso,
+ * então a lista vem do catálogo (cache de 10 min). Falha aberta: se o catálogo não
+ * responder, usa só `config.models`.
  */
 export async function getAvailableModels(
     fetcher: typeof fetch = fetch,
     now = Date.now()
 ): Promise<string[]> {
-    const allowlist = [...new Set(config.models)]
+    const defaults = [...new Set(config.models)]
 
     if (!catalog || now - catalog.fetchedAt > CATALOG_TTL_MS) {
         try {
             const res = await fetcher(CATALOG_URL, { signal: AbortSignal.timeout(3000) })
             if (!res.ok) throw new Error(`catalog status ${res.status}`)
-            const body = (await res.json()) as { data: Array<{ id: string }> }
-            catalog = { ids: new Set(body.data.map((model) => model.id)), fetchedAt: now }
+            const body = (await res.json()) as { data: CatalogModel[] }
+            catalog = { freeTextModels: pickFreeTextModels(body.data), fetchedAt: now }
         } catch {
-            return allowlist
+            return defaults
         }
     }
 
-    const live = allowlist.filter((model) => catalog!.ids.has(model))
-    return live.length > 0 ? live : allowlist
+    const live = catalog!.freeTextModels
+    if (live.length === 0) return defaults
+    const liveDefaults = defaults.filter((model) => live.includes(model))
+    return [...liveDefaults, ...live.filter((model) => !defaults.includes(model)).sort()]
+}
+
+/** Modelos que a tela já mostra ativos: os padrões que ainda existem no catálogo. */
+export async function getDefaultModels(fetcher: typeof fetch = fetch): Promise<string[]> {
+    const available = await getAvailableModels(fetcher)
+    return config.models.filter((model) => available.includes(model))
 }

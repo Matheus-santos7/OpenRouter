@@ -39,6 +39,7 @@ export function ChatForm() {
     const [question, setQuestion] = useState("");
     const [availableModels, setAvailableModels] = useState<string[]>([]);
     const [selectedModels, setSelectedModels] = useState<string[]>([]);
+    const [maxSelected, setMaxSelected] = useState(3);
     const [modelsError, setModelsError] = useState<string | null>(null);
     const [loadingModels, setLoadingModels] = useState(true);
     const [loading, setLoading] = useState(false);
@@ -64,10 +65,13 @@ export function ChatForm() {
                     throw new Error(apiError.message ?? `Erro ${res.status}`);
                 }
 
-                const models = (data as ModelsResponse).models;
+                const { models, defaults, maxPerRequest } = data as ModelsResponse;
                 if (!cancelled) {
                     setAvailableModels(models);
-                    setSelectedModels(models);
+                    setMaxSelected(maxPerRequest);
+                    setSelectedModels(
+                        (defaults.length > 0 ? defaults : models).slice(0, maxPerRequest),
+                    );
                 }
             } catch (err) {
                 if (!cancelled) {
@@ -94,7 +98,9 @@ export function ChatForm() {
         setSelectedModels((current) =>
             current.includes(model)
                 ? current.filter((item) => item !== model)
-                : [...current, model],
+                : current.length < maxSelected
+                  ? [...current, model]
+                  : current,
         );
     }
 
@@ -173,15 +179,17 @@ export function ChatForm() {
                         <div className="flex flex-wrap gap-2">
                             {availableModels.map((model) => {
                                 const active = selectedModels.includes(model);
+                                const full = !active && selectedModels.length >= maxSelected;
                                 return (
                                     <button
                                         key={model}
                                         type="button"
                                         onClick={() => toggleModel(model)}
                                         aria-pressed={active}
+                                        disabled={full}
                                         title={model}
                                         className={[
-                                            "rounded-xl border px-3 py-2 text-left text-xs font-medium transition",
+                                            "rounded-xl border px-3 py-2 text-left text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
                                             active
                                                 ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
                                                 : "border-zinc-300 bg-zinc-50 text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400",
@@ -205,9 +213,9 @@ export function ChatForm() {
                             })}
                         </div>
                         <p className="text-xs text-zinc-500">
-                            {selectedModels.length} selecionado
-                            {selectedModels.length === 1 ? "" : "s"} · clique
-                            para ativar/desativar
+                            {availableModels.length} modelos grátis da
+                            OpenRouter agora · {selectedModels.length} de{" "}
+                            {maxSelected} selecionados
                         </p>
                     </div>
 

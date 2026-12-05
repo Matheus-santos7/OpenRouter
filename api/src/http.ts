@@ -3,7 +3,7 @@ import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
 import { timingSafeEqual } from 'node:crypto'
 import type { Redis } from 'ioredis'
-import { getAvailableModels } from './config.ts'
+import { getAvailableModels, getDefaultModels } from './config.ts'
 import { OpenRouterService } from './openrouterService.ts'
 import { ApiError, mapProviderError } from './errors.ts'
 
@@ -140,6 +140,7 @@ export const createServer = async (
 
     app.get('/models', async () => ({
         models: await getAvailableModels(),
+        defaults: await getDefaultModels(),
         maxPerRequest: MAX_MODELS_PER_REQUEST,
     }))
 

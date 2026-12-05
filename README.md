@@ -1,6 +1,6 @@
 # Smart Model Router
 
-**🚀 Demo ao vivo: [smart-model-router.vercel.app](https://smart-model-router.vercel.app)**: faça a mesma pergunta para até 3 IAs e compare resposta, provedor e tokens.
+**🚀 Demo ao vivo: [smart-model-router.vercel.app](https://smart-model-router.vercel.app)**: escolha até 3 entre todos os modelos grátis da OpenRouter e compare resposta, provedor, latência e fallback.
 
 ![Demo do Smart Model Router comparando 3 modelos](docs/demo.png)
 
@@ -432,7 +432,7 @@ flowchart LR
   - Com `REDIS_URL`/`KV_URL` (Upstash), o contador é compartilhado entre instâncias serverless; sem eles, fica em memória.
   - Allowlist só com modelos `:free`. Erros do provedor voltam com mensagem genérica, sem o corpo bruto (que contém IDs da conta).
 - **Fallback de verdade:** cada pedido vai como `models: [modelo escolhido, "openrouter/free"]` com `provider.sort.partition = "model"`. Com `"none"` (o padrão deste projeto para a rota sem `models`), a OpenRouter ordena os endpoints de **todos** os modelos juntos e pode responder com a reserva mesmo com o modelo pedido saudável. Com `"model"`, o pedido vem primeiro e a reserva só entra em erro, 429 ou queda. A resposta traz `latencyMs` e `routing.fallbackUsed`, e a tela mostra o selo **↪ Fallback acionado**.
-- **Modelos free somem sem aviso:** o `GET /models` filtra a allowlist pelo catálogo atual da OpenRouter (cache de 10 min; se o catálogo não responder, usa a allowlist inteira). Um [smoke test diário](.github/workflows/smoke.yml) no GitHub Actions chama cada modelo da demo e falha se algum foi aposentado.
+- **Todos os modelos grátis, direto do catálogo:** o `GET /models` lê o catálogo público da OpenRouter (cache de 10 min) e devolve todo modelo de texto com sufixo `:free` (o preço zero sozinho não basta: modelos em teste ficam de graça e depois cobram), sem aliases `~`. Os padrões de `config.models` vêm primeiro e já aparecem ativos; a tela limita a 3 por pergunta. Modelo aposentado some sozinho, e pedido de modelo fora dessa lista recebe 400. Se o catálogo não responder, a demo usa só os padrões. Um [smoke test diário](.github/workflows/smoke.yml) chama cada modelo padrão e falha se algum foi aposentado.
 
 ```bash
 cd api && vercel deploy --prod

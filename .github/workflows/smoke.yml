@@ -12,22 +12,23 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DEMO_URL: https://smart-model-router.vercel.app
-      EXPECTED_MODELS: 3 # tamanho da allowlist em api/src/config.ts
+      EXPECTED_DEFAULTS: 3 # tamanho de config.models em api/src/config.ts
     steps:
-      - name: Allowlist completa no catálogo da OpenRouter
+      - name: Modelos padrão ainda existem no catálogo
         run: |
-          models=$(curl -sf "$DEMO_URL/api/models" | jq -r '.models[]')
-          echo "$models"
-          count=$(echo "$models" | grep -c .)
-          if [ "$count" -lt "$EXPECTED_MODELS" ]; then
-            echo "::error::Só $count de $EXPECTED_MODELS modelos estão vivos: algum foi aposentado, atualize api/src/config.ts"
+          curl -sf "$DEMO_URL/api/models" > models.json
+          echo "Grátis agora: $(jq '.models | length' models.json) modelos"
+          jq -r '.defaults[]' models.json
+          count=$(jq '.defaults | length' models.json)
+          if [ "$count" -lt "$EXPECTED_DEFAULTS" ]; then
+            echo "::error::Só $count de $EXPECTED_DEFAULTS modelos padrão estão vivos: algum foi aposentado, troque em api/src/config.ts"
             exit 1
           fi
 
-      - name: Cada modelo responde
+      - name: Cada modelo padrão responde
         run: |
           ok=0
-          for model in $(curl -sf "$DEMO_URL/api/models" | jq -r '.models[]'); do
+          for model in $(curl -sf "$DEMO_URL/api/models" | jq -r '.defaults[]'); do
             status=$(curl -s -o body.json -w '%{http_code}' -X POST "$DEMO_URL/api/chat" \
               -H 'content-type: application/json' \
               -d "{\"question\":\"Responda apenas: ok\",\"models\":[\"$model\"]}")

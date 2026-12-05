@@ -116,18 +116,31 @@ test('rate limit returns 429 after the per-IP limit', async () => {
     assert.equal(blocked.json().error, 'rate_limit_exceeded')
 })
 
-test('allowlist hides models retired from the OpenRouter catalog and fails open', async () => {
+test('available models come from the free text catalog and fail open', async () => {
     const [kept, retired] = config.models
     const expired = Number.MAX_SAFE_INTEGER // força ignorar qualquer cache de testes anteriores
+    const text = { output_modalities: ['text'] }
     const down = (async () => { throw new Error('offline') }) as typeof fetch
     const catalog = (async () =>
-        Response.json({ data: config.models.filter((m) => m !== retired).map((id) => ({ id })) })) as typeof fetch
+        Response.json({
+            data: [
+                ...config.models.filter((m) => m !== retired).map((id) => ({ id, architecture: text })),
+                { id: 'acme/novo-modelo:free', architecture: text },
+                { id: 'acme/pago', architecture: text },
+                { id: '~acme/alias:free', architecture: text },
+                { id: 'acme/musica:free', architecture: { output_modalities: ['audio'] } },
+            ],
+        })) as typeof fetch
 
-    assert.deepEqual(await getAvailableModels(down, expired), [...new Set(config.models)], 'catálogo fora do ar: usa a allowlist inteira')
+    assert.deepEqual(await getAvailableModels(down, expired), [...new Set(config.models)], 'catálogo fora do ar: usa os padrões')
 
     const live = await getAvailableModels(catalog, expired)
-    assert.ok(live.includes(kept))
+    assert.equal(live[0], kept, 'padrões vêm primeiro')
+    assert.ok(live.includes('acme/novo-modelo:free'), 'modelo grátis novo aparece sozinho')
     assert.ok(!live.includes(retired), `${retired} deveria sumir quando sai do catálogo`)
+    for (const blocked of ['acme/pago', '~acme/alias:free', 'acme/musica:free']) {
+        assert.ok(!live.includes(blocked), `${blocked} não deveria aparecer`)
+    }
 })
 
 test('gateway token blocks direct calls but keeps /health open', async () => {

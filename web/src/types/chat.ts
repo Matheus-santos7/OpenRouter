@@ -5,6 +5,7 @@ export type ChatRequest = {
 
 export type ModelsResponse = {
     models: string[]
+    defaults: string[]
     maxPerRequest: number
 }
 
