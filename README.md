@@ -431,6 +431,7 @@ flowchart LR
   - Rate limit de 20 req/min **por visitante**. A Vercel reescreve o `x-forwarded-for` na frente da API (ali ele seria o IP do BFF, igual para todo mundo), então o BFF repassa o IP real em `x-client-ip`, que só é confiável porque a chamada passou pelo token.
   - Com `REDIS_URL`/`KV_URL` (Upstash), o contador é compartilhado entre instâncias serverless; sem eles, fica em memória.
   - Allowlist só com modelos `:free`. Erros do provedor voltam com mensagem genérica, sem o corpo bruto (que contém IDs da conta).
+- **Fallback de verdade:** cada pedido vai como `models: [modelo escolhido, "openrouter/free"]` com `provider.sort.partition = "model"`. Com `"none"` (o padrão deste projeto para a rota sem `models`), a OpenRouter ordena os endpoints de **todos** os modelos juntos e pode responder com a reserva mesmo com o modelo pedido saudável. Com `"model"`, o pedido vem primeiro e a reserva só entra em erro, 429 ou queda. A resposta traz `latencyMs` e `routing.fallbackUsed`, e a tela mostra o selo **↪ Fallback acionado**.
 - **Modelos free somem sem aviso:** o `GET /models` filtra a allowlist pelo catálogo atual da OpenRouter (cache de 10 min; se o catálogo não responder, usa a allowlist inteira). Um [smoke test diário](.github/workflows/smoke.yml) no GitHub Actions chama cada modelo da demo e falha se algum foi aposentado.
 
 ```bash

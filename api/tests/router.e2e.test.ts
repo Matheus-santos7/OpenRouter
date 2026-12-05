@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from '../src/http.ts'
 import { config, getAvailableModels } from '../src/config.ts'
-import { type LLMResponse, OpenRouterService } from '../src/openrouterService.ts'
+import { type LLMResponse, OpenRouterService, isFallback } from '../src/openrouterService.ts'
 
 function assertModelMatches(actual: string, expected: string) {
     // `openrouter/free` é um meta-router: a OpenRouter devolve o modelo free resolvido.
@@ -149,4 +149,38 @@ test('rate limit counts each visitor IP sent by the BFF separately', async () =>
     assert.equal((await fromBff('198.51.100.1')).statusCode, 200)
     assert.equal((await fromBff('198.51.100.2')).statusCode, 200, 'outro visitante tem a própria cota')
     assert.equal((await fromBff('198.51.100.1')).statusCode, 429)
+})
+
+test('isFallback detects when a backup model answered', () => {
+    assert.equal(isFallback('google/gemma-4-31b-it:free', 'google/gemma-4-31b-it:free'), false)
+    assert.equal(isFallback('nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3-ultra-550b-a55b-20260604:free'), false, 'sufixo de versão não é fallback')
+    assert.equal(isFallback('google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-lightning:free'), true)
+    assert.equal(isFallback('openrouter/free', 'liquid/lfm-3-1.7b:free'), false, 'meta-router resolvendo não é fallback')
+})
+
+test('POST /chat sends openrouter/free as backup for the chosen model', async () => {
+    const calls: Array<string[] | undefined> = []
+    const partitions: Array<string | undefined> = []
+    const fakeService = {
+        generate: async (_question: string, models?: string[], partition?: string) => {
+            calls.push(models)
+            partitions.push(partition)
+            return {
+                model: 'nvidia/nemotron-3.5-lightning:free',
+                content: 'oi',
+                latencyMs: 42,
+                usage: null,
+                routing: { sortBy: 'throughput', partition: 'none', reason: 'teste', fallbackUsed: true },
+            } satisfies LLMResponse
+        },
+    } as unknown as OpenRouterService
+    const app = await createServer(fakeService, { corsOrigin: '*' })
+    const [chosen] = config.models.filter((m) => m !== 'openrouter/free')
+
+    const res = await app.inject({ method: 'POST', url: '/chat', payload: { question: 'pergunta de teste', models: [chosen] } })
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual(calls[0], [chosen, 'openrouter/free'])
+    assert.equal(partitions[0], 'model', 'modelo pedido primeiro; reserva só em falha')
+    assert.equal(res.json().latencyMs, 42)
+    assert.equal(res.json().routing.fallbackUsed, true)
 })

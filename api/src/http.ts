@@ -8,6 +8,16 @@ import { OpenRouterService } from './openrouterService.ts'
 import { ApiError, mapProviderError } from './errors.ts'
 
 const MAX_MODELS_PER_REQUEST = 3
+// Reserva de todo pedido: se o modelo escolhido falhar (ex.: 429 do provedor free),
+// a OpenRouter cai para o meta-router grátis em vez de devolver erro.
+const FALLBACK_MODEL = 'openrouter/free'
+
+function withFallback(models: string[] | undefined): string[] | undefined {
+    if (!models || models.includes(FALLBACK_MODEL) || models.length >= MAX_MODELS_PER_REQUEST) {
+        return models
+    }
+    return [...models, FALLBACK_MODEL]
+}
 
 async function resolveRequestedModels(models: unknown): Promise<string[] | undefined> {
     if (models === undefined) {
@@ -151,9 +161,10 @@ export const createServer = async (
             response: {
                 200: {
                     type: 'object',
-                    required: ['model', 'content', 'routing'],
+                    required: ['model', 'content', 'routing', 'latencyMs'],
                     properties: {
                         model: { type: 'string' },
+                        latencyMs: { type: 'number' },
                         content: { type: 'string' },
                         usage: {
                             anyOf: [
@@ -177,6 +188,7 @@ export const createServer = async (
                                 partition: { type: 'string' },
                                 reason: { type: 'string' },
                                 selectedProvider: { type: 'string' },
+                                fallbackUsed: { type: 'boolean' },
                                 openrouter: {
                                     type: 'object',
                                     additionalProperties: true,
@@ -200,7 +212,10 @@ export const createServer = async (
         try {
             const body = request.body as { question: string; models?: string[] }
             const models = await resolveRequestedModels(body.models)
-            const response = await routerService.generate(body.question, models)
+            // Com reserva, o modelo pedido vem sempre primeiro: a reserva só entra se ele falhar.
+            const response = models
+                ? await routerService.generate(body.question, withFallback(models), 'model')
+                : await routerService.generate(body.question)
             return reply.send(response)
         } catch (error) {
             const apiError = mapProviderError(error)

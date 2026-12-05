@@ -29,6 +29,7 @@ export type OpenRouterRoutingMetadata = {
 }
 
 export type RoutingInfo = {
+    fallbackUsed: boolean
     sortBy: string
     partition: string
     reason: string
@@ -38,6 +39,7 @@ export type RoutingInfo = {
 
 export type ChatResponse = {
     model: string
+    latencyMs: number
     content: string
     routing: RoutingInfo
     usage: {

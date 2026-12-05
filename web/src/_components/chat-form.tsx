@@ -146,6 +146,12 @@ export function ChatForm() {
                     Ative os modelos que quiser comparar. Cada IA selecionada
                     responde à mesma pergunta.
                 </p>
+                <p className="max-w-2xl text-sm leading-relaxed text-zinc-500">
+                    Por trás, um gateway escolhe o provedor de cada modelo e
+                    guarda o <code>openrouter/free</code> como reserva: se o
+                    modelo pedido falhar, a resposta vem de outro, sem erro na
+                    tela.
+                </p>
             </header>
 
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6 dark:border-zinc-800 dark:bg-zinc-950">
@@ -265,6 +271,17 @@ export function ChatForm() {
                                 </span>
                                 {result.ok ? (
                                     <>
+                                        {result.response.routing.fallbackUsed && (
+                                            <span
+                                                title="O modelo pedido falhou e a OpenRouter usou o modelo de reserva."
+                                                className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                            >
+                                                ↪ Fallback acionado
+                                            </span>
+                                        )}
+                                        <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                                            ⏱ {(result.response.latencyMs / 1000).toFixed(1)} s
+                                        </span>
                                         {result.response.routing
                                             .selectedProvider && (
                                             <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
@@ -273,6 +290,9 @@ export function ChatForm() {
                                                     result.response.routing
                                                         .selectedProvider
                                                 }
+                                                {result.response.routing.openrouter
+                                                    ?.endpoints &&
+                                                    ` (1 de ${result.response.routing.openrouter.endpoints.total} endpoints)`}
                                             </span>
                                         )}
                                         <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
