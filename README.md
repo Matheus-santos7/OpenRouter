@@ -257,7 +257,7 @@ Lista padrão de modelos (`api/src/config.ts`):
 
 ### Pré-requisitos
 
-- Node.js 20+
+- Node.js 22.18 ou mais novo (a API roda TypeScript direto)
 - pnpm
 - Conta e chave em [OpenRouter](https://openrouter.ai/)
 
@@ -294,9 +294,12 @@ pnpm test   # E2E da API (usa a OpenRouter de verdade)
 ```json
 {
   "models": ["nvidia/nemotron-3-ultra-550b-a55b:free", "..."],
+  "defaults": ["nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free", "..."],
   "maxPerRequest": 3
 }
 ```
+
+`models` traz todos os modelos grátis de texto do catálogo da OpenRouter; `defaults` são os que já aparecem ativos na tela.
 
 ### `POST /chat`
 
@@ -307,7 +310,7 @@ pnpm test   # E2E da API (usa a OpenRouter de verdade)
 }
 ```
 
-`models` opcional (máx. 3, só allowlist). Resposta inclui `model`, `content`, `usage`, `routing`.
+`models` é opcional: no máximo 3, e todos precisam estar na lista do `GET /models`. A resposta traz `model`, `content`, `usage`, `routing` e `latencyMs`. Detalhes em [`api/README.md`](./api/README.md).
 
 ### Erros
 
@@ -343,13 +346,18 @@ Exemplo 429:
 | `PROVIDER_SORT` | `price` \| `throughput` \| `latency` | `throughput` |
 | `TEMPERATURE` | Criatividade | `0.1` |
 | `MAX_TOKENS` | Limite de saída | `2048` |
-| `SYSTEM_PROMPT` | System prompt | assistant útil |
+| `SYSTEM_PROMPT` | System prompt | `You are a helpful assistant.` |
+| `HTTP_REFERER` | Site informado à OpenRouter | `http://pos-ia.com` |
+| `APP_TITLE` | Nome do app informado à OpenRouter | `SmartModelRouterGateway` |
+| `GATEWAY_TOKEN` | Se definido, só aceita chamadas do site (veja [Deploy](#deploy)) | vazio |
+| `REDIS_URL` ou `KV_URL` | Guarda o contador do rate limit | em memória |
 
 ### Web (`web/.env.local`)
 
 | Variável | Descrição | Padrão |
 |---|---|---|
 | `API_URL` | URL do Fastify | `http://localhost:3001` |
+| `GATEWAY_TOKEN` | O mesmo valor definido na API | vazio |
 
 ---
 
